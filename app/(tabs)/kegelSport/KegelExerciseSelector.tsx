@@ -46,6 +46,24 @@ const KEGEL_EXERCISES: ExerciseItem[] = [
     lightColor: "#E6FFFB",
     details: ["✓ 鍛鍊臀肌和骨盆底肌肉", "✓ 改善身體平衡", "✓ 增強腿部力量"],
   },
+  {
+    type: PostureType.SITTING,
+    title: "坐姿凱格爾",
+    description: "抬起雙腿、收縮核心",
+    icon: "🪑",
+    color: "#1D4ED8",
+    lightColor: "#EFF6FF",
+    details: ["✓ 適合長時間辦公者", "✓ 訓練深層骨盆肌肉", "✓ 改善久坐造成的循環"],
+  },
+  {
+    type: PostureType.LYING,
+    title: "躺姿凱格爾",
+    description: "拱起臀部、橋式動作",
+    icon: "🛏️",
+    color: "#7C3AED",
+    lightColor: "#F5F3FF",
+    details: ["✓ 最高強度訓練", "✓ 穩定脊椎與骨盆", "✓ 產後修復黃金動作"],
+  },
 ];
 
 const clamp = (value: string, fallback: number, min: number, max: number) => {
@@ -100,7 +118,7 @@ const KegelExerciseSelector: React.FC<KegelExerciseSelectorProps> = ({
     return {
       sets: finalSets,
       reps: finalReps,
-      restSeconds: finalRest,
+      restBetweenSets: finalRest,
       totalReps: finalSets * finalReps,
       estimatedMinutes: Math.max(
         1,
@@ -111,7 +129,7 @@ const KegelExerciseSelector: React.FC<KegelExerciseSelectorProps> = ({
         ),
       ),
     };
-  }, [sets, reps, restSeconds]);
+  }, [selectedType, sets, reps, restSeconds]);
 
   const handleSelectExercise = (type: PostureType) => {
     setSelectedType(type);
@@ -125,7 +143,7 @@ const KegelExerciseSelector: React.FC<KegelExerciseSelectorProps> = ({
       type: selectedType,
       sets: summary.sets,
       reps: summary.reps,
-      restBetweenSets: summary.restSeconds,
+      restBetweenSets: summary.restBetweenSets,
     });
 
     onClose();
@@ -154,7 +172,7 @@ const KegelExerciseSelector: React.FC<KegelExerciseSelectorProps> = ({
             {stage === "select" ? (
               <>
                 <Text style={styles.sectionHint}>
-                  點選站姿凱格爾，進入組數、次數與休息時間設定
+                  點選運動項目，進入設定與動作指引
                 </Text>
 
                 {KEGEL_EXERCISES.map((exercise) => (
@@ -233,11 +251,11 @@ const KegelExerciseSelector: React.FC<KegelExerciseSelectorProps> = ({
                   <View style={styles.settingsSection}>
                     <Text style={styles.settingLabel}>組間休息</Text>
                     <View style={styles.settingInputRow}>
-                      <Pressable style={styles.minusButton} onPress={() => setRestSeconds(Math.max(0, summary.restSeconds - 5).toString())}>
+                      <Pressable style={styles.minusButton} onPress={() => setRestSeconds(Math.max(0, summary.restBetweenSets - 5).toString())}>
                         <Text style={styles.minusButtonText}>−</Text>
                       </Pressable>
                       <TextInput style={styles.settingInput} value={restSeconds} onChangeText={setRestSeconds} keyboardType="number-pad" maxLength={3} />
-                      <Pressable style={styles.plusButton} onPress={() => setRestSeconds(Math.min(120, summary.restSeconds + 5).toString())}>
+                      <Pressable style={styles.plusButton} onPress={() => setRestSeconds(Math.min(120, summary.restBetweenSets + 5).toString())}>
                         <Text style={styles.plusButtonText}>+</Text>
                       </Pressable>
                     </View>

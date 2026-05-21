@@ -30,6 +30,7 @@ interface KegelExerciseProgressProps {
 }
 
 const KegelExerciseProgress: React.FC<KegelExerciseProgressProps> = ({
+  type,
   sets,
   reps,
   currentSet,
@@ -64,8 +65,14 @@ const KegelExerciseProgress: React.FC<KegelExerciseProgressProps> = ({
     if (phase === "calibrating") return { theme: "#9CA3AF", label: "鎖定基準中", icon: "🔄" };
     if (phase === "holding") return { theme: "#10B981", label: "保持發力", icon: "🔥" };
     if (phase === "repResting" || phase === "setResting" || isResting) return { theme: "#3B82F6", label: "休息恢復", icon: "🌬️" };
-    // 💡 修正：放下腳跟的紅粉色警示
-    if (phase === "awaitingBaseline") return { theme: "#F43F5E", label: "放下腳跟", icon: "⬇️" };
+    // 💡 修正：動態對應放下動作的文字
+    if (phase === "awaitingBaseline") {
+      const label = 
+        type === PostureType.SITTING ? "放下雙腿" : 
+        type === PostureType.LYING ? "放下臀部" :
+        "放下腳跟";
+      return { theme: "#F43F5E", label, icon: "⬇️" };
+    }
     if (phase === "completed") return { theme: "#8B5CF6", label: "訓練完成", icon: "🎉" };
     return { theme: "#14B8A6", label: "準備動作", icon: "⚡" };
   };
@@ -112,13 +119,21 @@ const KegelExerciseProgress: React.FC<KegelExerciseProgressProps> = ({
             <Text style={[styles.timerValue, { color: visual.theme }]}>{timeRemaining}</Text>
           </View>
         ) : (
-          // 放下腳跟/準備墊腳的膠囊提示
+          // 動態顯示操作提示 (根據姿勢類型)
           <View style={[styles.instructionPill, { backgroundColor: visual.theme }]}>
             <Text style={styles.instructionText}>
               {phase === "calibrating" ? "請保持靜止" :
-                phase === "ready" ? "⬆️ 請墊腳尖" :
-                  phase === "awaitingBaseline" ? "⬇️ 請放下腳跟" :
-                    phase === "paused" ? "暫停中" : ""}
+                phase === "ready" ? (
+                  type === PostureType.SITTING ? "⬆️ 請抬起雙腿" :
+                  type === PostureType.LYING ? "⬆️ 請挺起臀部" :
+                  "⬆️ 請墊腳尖"
+                ) :
+                phase === "awaitingBaseline" ? (
+                  type === PostureType.SITTING ? "⬇️ 請放下雙腿" :
+                  type === PostureType.LYING ? "⬇️ 請放下臀部" :
+                  "⬇️ 請放下腳跟"
+                ) :
+                phase === "paused" ? "暫停中" : ""}
             </Text>
           </View>
         )}

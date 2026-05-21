@@ -1,5 +1,7 @@
 import HumanPose from "@/components/HumanPose";
 import { Pose, PostureType } from "@/types/types";
+import { LyingExerciseController, LyingPhase } from "@/utils/lying-pose-detector";
+import { SittingExerciseController, SittingPhase } from "@/utils/sitting-pose-detector";
 import { StandingExerciseController, StandingPhase } from "@/utils/standing-pose-detector";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
@@ -32,6 +34,52 @@ const STANDING_KEGEL_STEPS = [
   },
 ];
 
+const SITTING_KEGEL_STEPS = [
+  {
+    title: "穩定坐姿，找回重心",
+    description: "臀部坐穩於椅緣，身軀挺直，雙腳平放，穩定呼吸。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep1.png"), 
+  },
+  {
+    title: "輕輕收緊盆底肌",
+    description: "想像將骨盆底肌向上提拉，同時嘗試緩緩抬起雙腿，不要憋氣。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep2.png"),
+  },
+  {
+    title: "維持收縮，保持穩定",
+    description: "依照畫面提示維持抬腿與收縮，感覺核心與盆底肌的力量。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep3.png"),
+  },
+  {
+    title: "緩緩放下，徹底放鬆",
+    description: "結束後慢慢放下雙腿並放鬆，讓肌肉得到充分休息，準備下次練習。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep4.png"),
+  },
+];
+
+const LYING_KEGEL_STEPS = [
+  {
+    title: "平躺姿勢，放鬆身心",
+    description: "側面入鏡平躺，雙膝彎曲踩地，背部貼平地面，穩定呼吸。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep1.png"), 
+  },
+  {
+    title: "挺起臀部，收縮運動",
+    description: "穩定核心後向上挺起臀部（橋式），同時用力收緊骨盆底肌。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep2.png"),
+  },
+  {
+    title: "配合節奏，穩定發力",
+    description: "維持臀部抬起並保持收縮，跟隨畫面導引並維持均勻呼吸。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep3.png"),
+  },
+  {
+    title: "緩緩降下，肌肉放鬆",
+    description: "緩緩將臀部放回地面，放鬆全身肌肉，讓盆底肌恢復活力。",
+    image: require("../../../assets/images/Standing-Kegel-Illustration/StandingkegelStep4.png"),
+  },
+];
+
 export interface KegelExerciseSessionProps {
   type: PostureType;
   sets: number;
@@ -49,7 +97,11 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
   onSessionComplete,
   onSessionCancel,
 }) => {
-  const [phase, setPhase] = useState<StandingPhase>("awaitingStanding");
+  const [phase, setPhase] = useState<StandingPhase | SittingPhase | LyingPhase>(
+    type === PostureType.SITTING ? "awaitingSitting" : 
+    type === PostureType.LYING ? "awaitingLying" : 
+    "awaitingStanding"
+  );
   const [currentSet, setCurrentSet] = useState(1);
   const [currentRep, setCurrentRep] = useState(1);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -58,6 +110,8 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
   const [dontShowToday, setDontShowToday] = useState(false);
 
   const standingCtrl = useRef<StandingExerciseController | null>(null);
+  const sittingCtrl = useRef<SittingExerciseController | null>(null);
+  const lyingCtrl = useRef<LyingExerciseController | null>(null);
 
   // 當元件載入時檢查是否需要顯示步驟
   useEffect(() => {
@@ -79,8 +133,18 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
     checkShowSteps();
   }, [type]);
 
+  const currentSteps = 
+    type === PostureType.SITTING ? SITTING_KEGEL_STEPS : 
+    type === PostureType.LYING ? LYING_KEGEL_STEPS : 
+    STANDING_KEGEL_STEPS;
+    
+  const currentTitle = 
+    type === PostureType.SITTING ? "坐姿凱格爾步驟說明" : 
+    type === PostureType.LYING ? "躺姿凱格爾步驟說明" :
+    "站姿凱格爾步驟說明";
+
   const handleNextStep = async () => {
-    if (stepIndex < STANDING_KEGEL_STEPS.length - 1) {
+    if (stepIndex < currentSteps.length - 1) {
       setStepIndex(stepIndex + 1);
     } else {
       if (dontShowToday) {
@@ -106,9 +170,47 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
     if (standingCtrl.current) {
       standingCtrl.current.destroy();
     }
+    if (sittingCtrl.current) {
+      sittingCtrl.current.destroy();
+    }
+    if (lyingCtrl.current) {
+      lyingCtrl.current.destroy();
+    }
 
     if (type === PostureType.STANDING) {
       standingCtrl.current = new StandingExerciseController({
+        sets,
+        reps,
+        restBetweenSets,
+        holdSeconds: 5,
+        repRestSeconds: 2,
+        speak: (text) => Speech.speak(text),
+        onPhaseChange: (newPhase, rep, set) => {
+          setPhase(newPhase);
+          setCurrentRep(rep);
+          setCurrentSet(set);
+        },
+        onTick: (sec) => setTimeLeft(sec),
+        onComplete: () => setPhase("completed"),
+      });
+    } else if (type === PostureType.SITTING) {
+      sittingCtrl.current = new SittingExerciseController({
+        sets,
+        reps,
+        restBetweenSets,
+        holdSeconds: 5,
+        repRestSeconds: 2,
+        speak: (text) => Speech.speak(text),
+        onPhaseChange: (newPhase, rep, set) => {
+          setPhase(newPhase);
+          setCurrentRep(rep);
+          setCurrentSet(set);
+        },
+        onTick: (sec) => setTimeLeft(sec),
+        onComplete: () => setPhase("completed"),
+      });
+    } else if (type === PostureType.LYING) {
+      lyingCtrl.current = new LyingExerciseController({
         sets,
         reps,
         restBetweenSets,
@@ -131,20 +233,29 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
     return () => {
       Speech.stop();
       standingCtrl.current?.destroy();
+      sittingCtrl.current?.destroy();
+      lyingCtrl.current?.destroy();
     };
   }, []);
 
   const handlePauseToggle = () => {
-    if (!standingCtrl.current) return;
+    const ctrl = 
+      type === PostureType.STANDING ? standingCtrl.current : 
+      type === PostureType.SITTING ? sittingCtrl.current :
+      lyingCtrl.current;
+      
+    if (!ctrl) return;
     if (phase === "paused") {
-      standingCtrl.current.resume();
+      ctrl.resume();
     } else {
-      standingCtrl.current.pause();
+      ctrl.pause();
     }
   };
 
   const handleCancel = () => {
     standingCtrl.current?.destroy();
+    sittingCtrl.current?.destroy();
+    lyingCtrl.current?.destroy();
     Speech.stop();
     onSessionCancel();
   };
@@ -152,14 +263,21 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
   const handlePoseDetected = (pose: Pose) => {
     if (type === PostureType.STANDING) {
       standingCtrl.current?.onPoseFrame(pose);
+    } else if (type === PostureType.SITTING) {
+      sittingCtrl.current?.onPoseFrame(pose);
+    } else if (type === PostureType.LYING) {
+      lyingCtrl.current?.onPoseFrame(pose);
     }
   };
 
-  const mapPhaseToProgressPhase = (p: StandingPhase): ExercisePhase => {
+  const mapPhaseToProgressPhase = (p: StandingPhase | SittingPhase | LyingPhase): ExercisePhase => {
     switch (p) {
-      case "awaitingStanding": return "setup";
+      case "awaitingStanding":
+      case "awaitingSitting": 
+      case "awaitingLying": return "setup";
       case "calibrating": return "calibrating";
-      case "readyForTiptoe": return "ready";
+      case "readyForTiptoe":
+      case "readyForLift": return "ready";
       case "holding": return "holding";
       // 💡 修正點：正確對應「等待放下」狀態
       case "awaitingBaseline": return "awaitingBaseline";
@@ -167,6 +285,8 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
       case "setResting": return "setResting";
       case "paused": return "paused";
       case "completed": return "completed";
+      // 凱格爾特有狀態 (坐/躺)
+      case "holdInterrupted": return "holding"; // 中斷時顯示還在進行中
       default: return "ready";
     }
   };
@@ -197,19 +317,19 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
             onTouchEnd={(e) => e.stopPropagation()}
           >
             <View style={styles.stepsHeader}>
-              <Text style={styles.stepsTitle}>站姿凱格爾步驟說明</Text>
-              <Text style={styles.stepsCount}>{stepIndex + 1} / {STANDING_KEGEL_STEPS.length}</Text>
+              <Text style={styles.stepsTitle}>{currentTitle}</Text>
+              <Text style={styles.stepsCount}>{stepIndex + 1} / {currentSteps.length}</Text>
             </View>
             
             <Image 
-              source={STANDING_KEGEL_STEPS[stepIndex].image} 
+              source={currentSteps[stepIndex].image} 
               style={styles.stepImage}
               contentFit="contain"
             />
             
             <View style={styles.stepTextContainer}>
-              <Text style={styles.stepTitleText}>{STANDING_KEGEL_STEPS[stepIndex].title}</Text>
-              <Text style={styles.stepDescText}>{STANDING_KEGEL_STEPS[stepIndex].description}</Text>
+              <Text style={styles.stepTitleText}>{currentSteps[stepIndex].title}</Text>
+              <Text style={styles.stepDescText}>{currentSteps[stepIndex].description}</Text>
             </View>
 
             <Pressable 
@@ -236,7 +356,7 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
               
               <Pressable style={styles.stepBtnPrimary} onPress={handleNextStep}>
                 <Text style={styles.stepBtnTextPrimary}>
-                  {stepIndex === STANDING_KEGEL_STEPS.length - 1 ? "開始運動" : "下一步"}
+                  {stepIndex === currentSteps.length - 1 ? "開始運動" : "下一步"}
                 </Text>
               </Pressable>
             </View>
@@ -244,10 +364,14 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
         </Pressable>
       )}
 
-      {!showSteps && phase === "awaitingStanding" && (
+      {!showSteps && (phase === "awaitingStanding" || phase === "awaitingSitting" || phase === "awaitingLying") && (
         <View style={styles.setupOverlay}>
           <View style={styles.setupBox}>
-            <Text style={styles.setupTitle}>請以 45° 半側身站定</Text>
+            <Text style={styles.setupTitle}>
+              {type === PostureType.SITTING ? "請坐好並以 45° 半側身坐定" : 
+               type === PostureType.LYING ? "請平躺並以側面對準鏡頭" :
+               "請以 45° 半側身站定"}
+            </Text>
             <Text style={styles.setupDesc}>全身入鏡，系統正在鎖定您的骨架...</Text>
             <Pressable style={styles.cancelTextBtn} onPress={handleCancel}>
               <Text style={styles.cancelTextBtnLabel}>取消返回</Text>
@@ -256,7 +380,7 @@ const KegelExerciseSession: React.FC<KegelExerciseSessionProps> = ({
         </View>
       )}
 
-      {phase !== "awaitingStanding" && phase !== "completed" && (
+      {phase !== "awaitingStanding" && phase !== "awaitingSitting" && phase !== "awaitingLying" && phase !== "completed" && (
         <View style={styles.hudOverlay} pointerEvents="box-none">
           <KegelExerciseProgress
             type={type}
